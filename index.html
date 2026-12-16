@@ -25,6 +25,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -34,7 +35,7 @@
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
-    camera.position.set(0, 0, 60);
+    camera.position.set(0, 8, 75);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -71,6 +72,36 @@
     rim.position.set(-25, -10, -20);
     scene.add(rim);
 
+    // Cars (CC0 via poly.pizza: Quaternius, racing car by scaranto) driving in a circle around the heart
+    const track = new THREE.Group();
+    track.rotation.x = 0.25; // tilt the circle toward the camera
+    scene.add(track);
+    const loader = new GLTFLoader();
+    // yaw turns each model's nose toward the direction of travel (-Z at its start point)
+    const cars = [
+      { name: 'police-car', yaw: Math.PI },
+      { name: 'suv', yaw: Math.PI },
+      { name: 'car', yaw: Math.PI },
+      { name: 'racing-car', yaw: -Math.PI / 2 }, // this model's nose points -X
+    ];
+    cars.forEach(({ name, yaw }, i) => {
+      loader.load(`models/${name}.glb`, ({ scene: car }) => {
+        const size = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3());
+        car.scale.setScalar(9 / Math.max(size.x, size.z));
+        car.position.set(24, -3, 0);
+        car.rotation.y = yaw;
+        const pivot = new THREE.Group();
+        pivot.rotation.y = (i * 2 * Math.PI) / cars.length;
+        pivot.add(car);
+        track.add(pivot);
+      }, undefined, (err) => {
+        console.error(`Could not load models/${name}.glb`, err);
+        document.querySelector('h1').insertAdjacentHTML('afterend',
+          `<p style="position:fixed;bottom:2vh;width:100%;text-align:center;color:#ffd6e0;font-family:system-ui">
+            Could not load the cars${location.protocol === 'file:' ? ': open this page through a web server, not as a file' : ''}.</p>`);
+      });
+    });
+
     // Floating sparkles
     const N = 400, pos = new Float32Array(N * 3);
     for (let i = 0; i < N * 3; i++) pos[i] = (Math.random() - 0.5) * 120;
@@ -92,6 +123,7 @@
       heart.scale.setScalar(beat(t));
       heart.rotation.y = Math.sin(t * 0.6) * 0.6;
       sparkles.rotation.y = t * 0.03;
+      track.rotation.y = t * 0.8;
       controls.update();
       renderer.render(scene, camera);
     });
